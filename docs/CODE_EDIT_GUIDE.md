@@ -14,5 +14,6 @@
 | Change wallpaper import limits | `ThemeImagePolicy.kt`, `ThemeImageStore.kt` | `MAX_BYTES`, `MAX_EDGE`, `importImage` | 20 MB cap, 1920 px max edge, atomic private JPEG | `ThemeImagePolicyTest` |
 | Change ESP32-S3 FC bridge AP / UART | `bridge/TeleRCBridge/TeleRCBridge.ino`, `FieldProtocol.h` | `FC_RX_GPIO`, `FC_TX_GPIO`, `PERSONAL_AP_PASSWORD`, `selectApPassword` | RX GPIO18 / TX GPIO17, 115200 baud; keep `PERSONAL_AP_PASSWORD` empty in Git | `field_protocol_test.cpp`, ESP32-S3 compile CI |
 | Check HGLRC M10 GPS & F405 wiring | `docs/GPS_HGLRC_M10_SCHEMATIC.md`, `ardurover/params/ardurover_f405v4_hglrc_m10_esp32s3_wifi.param` | UART6 `T6`/`R6`, `I2C1 SDA/SCL`, `RC7_OPTION=46` | Crossed UART6, straight I2C1, `4V5`/GND, `MODE_CH=6` | Mission Planner GPS/compass/CH7 bench check |
+| Tune LAFVIN 4.0" ESP32-32E handheld | `bridge/TeleRCHandheld/BoardConfig.h`, `HandheldLogic.h`, `TeleRCHandheld.ino` | `TeleRcDisplay` (ST7796S/XPT2046), `HandheldGate`, `mapGimbalToPwm`, `StepPlanRunner` | LCD CS15/DC2/BL27, Touch CS33/IRQ36, Shared HSPI 14/13/12, BOOT0 E-STOP, RGB 22/16/17, optional Joy IO35/39 | `handheld_test.cpp` (ASan/UBSan); raised-wheel bench check |
 
 Kotlin files live in `app/src/main/java/io/github/denberg28/telerc/`. Rules live in `AGENTS.md`; test evidence in `docs/TESTING.md`. Do not tune control/watchdog/electrical limits from comments alone.

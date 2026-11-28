@@ -1,0 +1,9 @@
+#pragma once
+
+// Copy this file to TeleRCHandheldConfigLocal.h (ignored by Git) to pre-bake your rover Wi-Fi AP credentials,
+// OR leave it absent and configure credentials at runtime over USB Serial (115200 baud):
+//   SET_WIFI TeleRC-Rover your_rover_ap_password
+//
+// #define TELERC_HANDHELD_WIFI_SSID "TeleRC-Rover"
+// #define TELERC_HANDHELD_WIFI_PASS "replace_with_rover_password"
+// #define ENABLE_HW_JOYSTICK 0

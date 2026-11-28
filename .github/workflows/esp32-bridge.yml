@@ -49,3 +49,15 @@ jobs:
       - name: Compile alternate four-input PWM converter
         if: matrix.sketch == 'BTS7960PWMConverter'
         run: arduino-cli compile --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc --libraries bridge/libraries --build-property 'compiler.cpp.extra_flags=-DTELERC_PWM_PAIRED=0' bridge/BTS7960PWMConverter
+  compile-handheld:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install ESP32 core and LovyanGFX
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.3.2 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "LovyanGFX@1.2.7"
+      - name: Compile LAFVIN 4.0 ESP32-32E handheld controller
+        run: arduino-cli compile --fqbn esp32:esp32:esp32 bridge/TeleRCHandheld

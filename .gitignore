@@ -10,5 +10,6 @@ local.properties
 
 # Per-installation LoRa authentication keys and local credentials.
 TeleRCLoRaConfigLocal.h
+TeleRCHandheldConfigLocal.h
 __pycache__/
 *.pyc
