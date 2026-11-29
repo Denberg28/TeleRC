@@ -9,6 +9,8 @@ if [[ "${SANITIZE:-0}" == 1 ]]; then
 fi
 g++ -std=c++17 -Wall -Wextra -Werror "${checks[@]}" bridge/tests/field_protocol_test.cpp -o "$build_dir/field-protocol"
 "$build_dir/field-protocol"
+g++ -std=c++17 -Wall -Wextra -Werror "${checks[@]}" bridge/tests/handheld_test.cpp -o "$build_dir/handheld"
+"$build_dir/handheld"
 for core in 2 3; do
   for transport in WIFI UART; do
     options=()
