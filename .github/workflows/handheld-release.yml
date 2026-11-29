@@ -1,0 +1,98 @@
+name: Handheld ESP32-32E release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Handheld release version (without leading handheld-v)'
+        required: false
+        default: '0.1.0rc1'
+  push:
+    branches: [main]
+    paths:
+      - '.handheld-release-trigger'
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run host and sanitizer safety checks
+        run: |
+          sudo apt-get update && sudo apt-get install -y libssl-dev
+          bridge/tests/run.sh
+          SANITIZE=1 bridge/tests/run.sh
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install pinned ESP32 core and LovyanGFX
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.3.2 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "LovyanGFX@1.2.7"
+      - name: Compile and package LAFVIN 4.0 ESP32-32E handheld firmware
+        id: build
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            version="${{ github.event.inputs.version }}"
+          else
+            version=$(sed -n 's/^version=//p' .handheld-release-trigger | head -1 | tr -d '\r')
+          fi
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          python3 scripts/build-handheld.py --version "$version" --commit "$GITHUB_SHA"
+          git archive --format=zip --output="TeleRCHandheld-source-v${version}.zip" "$GITHUB_SHA" bridge/TeleRCHandheld
+      - name: Generate BUILD_INFO and publish dedicated handheld prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${{ steps.build.outputs.version }}"
+          tag="handheld-v${version}"
+          fw_zip="TeleRCHandheld-E32R40T-v${version}.zip"
+          src_zip="TeleRCHandheld-source-v${version}.zip"
+          fw_sha=$(sha256sum "$fw_zip" | awk '{print $1}')
+          src_sha=$(sha256sum "$src_zip" | awk '{print $1}')
+          cat > BUILD_INFO.txt <<EOF
+          TeleRC Handheld ${version} — dedicated hardware test candidate
+          Target hardware: LAFVIN / Hosyond / LCDWiki E32R40T 4.0" 320x480 ESP32-32E (ST7796S + XPT2046)
+          Source commit: ${GITHUB_SHA}
+          Workflow run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          Toolchain: ESP32 Arduino Core 3.3.2 / LovyanGFX 1.2.7 / FQBN esp32:esp32:esp32:FlashSize=4M,PartitionScheme=default,FlashMode=dio
+          Host & ASan/UBSan safety tests: PASS (handheld_test.cpp cross-verified against FieldProtocol.h + full bridge suite)
+          Variants packaged (NVS-preserving, no merged NVS-overwriting image):
+            - e32r40t-touch-only (ENABLE_HW_JOYSTICK=0)
+            - e32r40t-hw-joystick (ENABLE_HW_JOYSTICK=1, IO35 steer / IO39 drive)
+          ESP32 flash offsets: bootloader=0x1000, partitions=0x8000, boot_app0=0xe000, application=0x10000
+          Firmware ZIP SHA-256: ${fw_sha}
+          Source ZIP SHA-256: ${src_sha}
+          Hardware-in-the-loop / physical screen & rover validation: NOT TESTED
+          Tier: prerelease for raised-wheel bench validation; separate from TeleRC Android APK releases
+          EOF
+          sha256sum "$fw_zip" "$src_zip" BUILD_INFO.txt > SHA256SUMS.txt
+          cat > release-notes.md <<EOF
+          ## TeleRC Handheld v${version} — LAFVIN 4.0" ESP32-32E (ST7796S + XPT2046)
+
+          Dedicated standalone handheld controller build for the **LAFVIN / Hosyond / LCDWiki E32R40T 4.0" 320×480 ESP32-32E** touch display, replacing an Android phone for TeleRC Wi-Fi rovers.
+
+          ### Included Assets
+          - \`${fw_zip}\` — NVS-preserving ESP32-32E binaries for **both** variants (\`e32r40t-touch-only\` and \`e32r40t-hw-joystick\` using IO35/IO39), \`MANIFEST.json\`, \`SHA256SUMS.txt\`, and \`README.md\` with \`esptool.py\` offsets (\`0x1000 / 0x8000 / 0xe000 / 0x10000\`).
+          - \`${src_zip}\` — Arduino IDE sketch folder (\`LovyanGFX@1.2.7\`, zero global \`TFT_eSPI\` edits).
+          - \`BUILD_INFO.txt\` & \`SHA256SUMS.txt\` — Toolchain, commit, and SHA-256 verification digests.
+
+          ### Highlights & Safety
+          - **3-Tab 480×320 Landscape UI:** \`DRIVE\` (single-finger 2D proportional gimbal + \`SENS\`/\`ARM\`/\`STOP\`), \`PLAN\` (1 m calibration gate + 2D relative 1 m grid + D-pad + \`RUN\`/\`STOP\`), \`CAL\` (1 m timing tuner, \`TEST 1m\`, \`TEST 90\`, \`SAVE 1m\`, 4-corner \`TOUCH CAL\`, \`WIFI RECON\`).
+          - **Verified TeleRC MAVLink Protocol:** 50 Hz UDP RC override (\`192.168.4.1:14550\`, CH1 steer / CH2 drive, CH5–CH8 untouched), Switch A (\`CH7 > 1800\`) permission gate, 300 ms neutral dwell, no auto-arm on reconnect.
+          - **Hardware Safety Features:** Physical \`BOOT\` button (\`GPIO 0\`) = instant E-STOP/DISARM; common-anode RGB LED (\`22/16/17\`) = live status beacon; \`IO34\` LiPo voltage monitor.
+          - **Wi-Fi Setup (No Hardcoded Passwords):** Connect USB-C at 115200 baud and run \`SET_WIFI TeleRC-Rover <password>\` (saved in NVS).
+
+          > **Prerelease / Test Candidate Only:** Physical LAFVIN 4.0" board testing and raised-wheel rover HIL remain pending. Always test steering/drive polarity, \`STOP\`, \`BOOT\` E-STOP, and Switch A handover on **raised wheels first**.
+          EOF
+          gh release create "$tag" "$fw_zip" "$src_zip" BUILD_INFO.txt SHA256SUMS.txt \
+            --title "TeleRC Handheld v${version} (LAFVIN 4.0\" ESP32-32E)" \
+            --notes-file release-notes.md \
+            --prerelease --latest=false --target "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TeleRCHandheld-release
+          path: |
+            TeleRCHandheld-E32R40T-v*.zip
+            TeleRCHandheld-source-v*.zip
+            BUILD_INFO.txt
+            SHA256SUMS.txt
